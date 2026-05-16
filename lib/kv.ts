@@ -1,31 +1,35 @@
-import { kv } from '@vercel/kv'
+import { Redis } from '@upstash/redis'
+
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL!,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+})
 
 export type BookingSource = 'hotpepper' | 'line'
 
 export interface Booking {
   id: string
-  date: string      // YYYY-MM-DD
-  time: string      // HH:MM
+  date: string
+  time: string
   name: string
   menu: string
   source: BookingSource
-  lineUserId?: string  // LINEユーザーID（リマインド送信用）
+  lineUserId?: string
   reminded: boolean
   createdAt: string
 }
 
-// 日付キー例: bookings:2024-06-15
 function dayKey(date: string) {
   return `bookings:${date}`
 }
 
 export async function getBookingsByDate(date: string): Promise<Booking[]> {
-  const data = await kv.get<Booking[]>(dayKey(date))
+  const data = await redis.get<Booking[]>(dayKey(date))
   return data ?? []
 }
 
 export async function getAllBookingKeys(): Promise<string[]> {
-  const keys = await kv.keys('bookings:*')
+  const keys = await redis.keys('bookings:*')
   return keys.sort()
 }
 
@@ -33,21 +37,20 @@ export async function saveBooking(booking: Booking): Promise<void> {
   const existing = await getBookingsByDate(booking.date)
   const updated = [...existing.filter(b => b.id !== booking.id), booking]
   updated.sort((a, b) => a.time.localeCompare(b.time))
-  await kv.set(dayKey(booking.date), updated)
+  await redis.set(dayKey(booking.date), updated)
 }
 
 export async function deleteBooking(date: string, id: string): Promise<void> {
   const existing = await getBookingsByDate(date)
-  await kv.set(dayKey(date), existing.filter(b => b.id !== id))
+  await redis.set(dayKey(date), existing.filter(b => b.id !== id))
 }
 
 export async function markReminded(date: string, id: string): Promise<void> {
   const existing = await getBookingsByDate(date)
   const updated = existing.map(b => b.id === id ? { ...b, reminded: true } : b)
-  await kv.set(dayKey(date), updated)
+  await redis.set(dayKey(date), updated)
 }
 
-// 翌日の予約を全部取得
 export async function getTomorrowBookings(): Promise<Booking[]> {
   const tomorrow = new Date()
   tomorrow.setDate(tomorrow.getDate() + 1)
