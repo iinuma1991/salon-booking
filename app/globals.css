@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --salon-green: #3B6D11;
+  --salon-green-light: #EAF3DE;
+  --salon-green-mid: #C0DD97;
+  --salon-amber: #854F0B;
+  --salon-amber-light: #FAEEDA;
+}
+
+body {
+  background: #f8f7f4;
+  color: #1a1a1a;
+}
